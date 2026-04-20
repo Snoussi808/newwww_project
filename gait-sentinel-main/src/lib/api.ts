@@ -1,12 +1,21 @@
 import axios from 'axios';
 
-const API_BASE_URL = 'http://localhost:5000/api';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+const SERVER_BASE_URL = import.meta.env.VITE_SERVER_BASE_URL || 'http://localhost:5000';
 
 const api = axios.create({
   baseURL: API_BASE_URL,
   headers: {
     'Content-Type': 'application/json',
   },
+});
+
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('accessToken');
+  if (token && !config.headers.Authorization) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
 });
 
 // Auth API functions
@@ -38,6 +47,19 @@ export const authAPI = {
     return response.data;
   },
 
+  logout: async () => {
+    const response = await api.post('/auth/logout', { flag: 'logout' });
+    return response.data;
+  },
+
+  refreshToken: async () => {
+    const refreshToken = localStorage.getItem('refreshToken');
+    const response = await api.get('/auth/refresh-token', {
+      headers: refreshToken ? { Authorization: `Bearer ${refreshToken}` } : undefined,
+    });
+    return response.data;
+  },
+
   forgetPassword: async (data: { email: string }) => {
     const response = await api.patch('/auth/forget-password', data);
     return response.data;
@@ -54,10 +76,134 @@ export const authAPI = {
   },
 };
 
-// Test API connection
-export const testAPI = {
-  healthCheck: async () => {
-    const response = await api.get('/');
+export const gaitAPI = {
+  uploadVideo: async (data: FormData) => {
+    const response = await api.post('/gait/upload', data, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return response.data;
+  },
+
+  listProfiles: async (params?: { page?: number; limit?: number }) => {
+    const response = await api.get('/gait', { params });
+    return response.data;
+  },
+
+  getProfile: async (profileId: string) => {
+    const response = await api.get(`/gait/${profileId}`);
+    return response.data;
+  },
+
+  updateProfile: async (profileId: string, data: { description?: string }) => {
+    const response = await api.patch(`/gait/${profileId}`, data);
+    return response.data;
+  },
+
+  deleteProfile: async (profileId: string) => {
+    const response = await api.delete(`/gait/${profileId}`);
     return response.data;
   },
 };
+
+export const analysisAPI = {
+  runAnalysis: async (data: { gait_profile_id: string }) => {
+    const response = await api.post('/analysis/run', data);
+    return response.data;
+  },
+
+  listHistory: async (params?: { page?: number; limit?: number; status?: string }) => {
+    const response = await api.get('/analysis', { params });
+    return response.data;
+  },
+
+  getResult: async (analysisId: string) => {
+    const response = await api.get(`/analysis/${analysisId}`);
+    return response.data;
+  },
+
+  getProfileHistory: async (profileId: string, params?: { page?: number; limit?: number }) => {
+    const response = await api.get(`/analysis/profile/${profileId}/history`, { params });
+    return response.data;
+  },
+
+  getStatistics: async () => {
+    const response = await api.get('/analysis/stats/summary');
+    return response.data;
+  },
+};
+
+export const dashboardAPI = {
+  getStats: async () => {
+    const response = await api.get('/dashboard/stats');
+    return response.data;
+  },
+
+  getAccuracyChart: async () => {
+    const response = await api.get('/dashboard/accuracy-chart');
+    return response.data;
+  },
+
+  getSystemStatus: async () => {
+    const response = await api.get('/dashboard/system-status');
+    return response.data;
+  },
+
+  getRecentUploads: async () => {
+    const response = await api.get('/dashboard/recent-uploads');
+    return response.data;
+  },
+};
+
+export const reportsAPI = {
+  getSummary: async (params?: { from?: string; to?: string }) => {
+    const response = await api.get('/reports/summary', { params });
+    return response.data;
+  },
+
+  getAccuracyByCondition: async (params?: { from?: string; to?: string }) => {
+    const response = await api.get('/reports/accuracy-by-condition', { params });
+    return response.data;
+  },
+
+  getDatasetDistribution: async (params?: { from?: string; to?: string }) => {
+    const response = await api.get('/reports/dataset-distribution', { params });
+    return response.data;
+  },
+
+  exportReports: async (params?: { from?: string; to?: string }) => {
+    const response = await api.get('/reports/export', { params });
+    return response.data;
+  },
+};
+
+export const settingsAPI = {
+  getProfile: async () => {
+    const response = await api.get('/settings/profile');
+    return response.data;
+  },
+
+  updateProfile: async (data: { fullName?: string; institution?: string }) => {
+    const response = await api.patch('/settings/profile', data);
+    return response.data;
+  },
+
+  getModel: async () => {
+    const response = await api.get('/settings/model');
+    return response.data;
+  },
+
+  updateModel: async (data: { similarityThreshold: number; frameSamplingRate: number }) => {
+    const response = await api.patch('/settings/model', data);
+    return response.data;
+  },
+};
+
+// Test API connection
+export const testAPI = {
+  healthCheck: async () => {
+    const response = await axios.get(`${SERVER_BASE_URL}/`);
+    return response.data;
+  },
+};
+
+export default api;

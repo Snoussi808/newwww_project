@@ -33,7 +33,7 @@ export default function OTPPage() {
       navigate("/login");
     } catch (error) {
       const message = error instanceof AxiosError 
-        ? error.response?.data?.message 
+        ? error.response?.data?.message || error.response?.data?.error
         : "Verification failed";
       toast.error(message);
     } finally {
@@ -54,7 +54,7 @@ export default function OTPPage() {
       toast.success("OTP resent to your email");
     } catch (error) {
       const message = error instanceof AxiosError 
-        ? error.response?.data?.message 
+        ? error.response?.data?.message || error.response?.data?.error
         : "Failed to resend OTP";
       toast.error(message);
     }

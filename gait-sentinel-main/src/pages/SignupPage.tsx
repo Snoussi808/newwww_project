@@ -31,7 +31,7 @@ export default function SignupPage() {
     console.log("🚀 Signup form submitted");
     console.log("📝 Form data:", form);
     
-    if (!form.name || !form.email || !form.password || !form.confirm) {
+    if (!form.name || !form.email || !form.password || !form.confirm || !form.gender) {
       console.log("❌ Validation failed: missing required fields");
       toast.error("Please fill in all required fields");
       return;
@@ -67,7 +67,7 @@ export default function SignupPage() {
     } catch (error) {
       console.error("Signup error:", error);
       const message = error instanceof AxiosError 
-        ? error.response?.data?.message || error.message
+        ? error.response?.data?.message || error.response?.data?.error || error.message
         : "Signup failed";
       toast.error(`Signup failed: ${message}`);
     } finally {

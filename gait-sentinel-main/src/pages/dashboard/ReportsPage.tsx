@@ -1,36 +1,27 @@
+import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Download, Target, BarChart3, PieChart } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from "recharts";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
+import { reportsAPI } from "@/lib/api";
+import { toast } from "sonner";
 
-const accuracyData = [
-  { angle: "0°", rank1: 96, rank5: 99 },
-  { angle: "18°", rank1: 94, rank5: 98 },
-  { angle: "36°", rank1: 92, rank5: 97 },
-  { angle: "54°", rank1: 95, rank5: 99 },
-  { angle: "72°", rank1: 91, rank5: 96 },
-  { angle: "90°", rank1: 97, rank5: 99 },
-  { angle: "108°", rank1: 93, rank5: 97 },
-  { angle: "126°", rank1: 90, rank5: 95 },
-  { angle: "144°", rank1: 88, rank5: 94 },
-  { angle: "162°", rank1: 86, rank5: 93 },
-  { angle: "180°", rank1: 95, rank5: 98 },
-];
+type Summary = {
+  rank1Accuracy: number;
+  rank5Accuracy: number;
+  datasetSize: number;
+  modelParameters: string;
+};
 
-const conditionData = [
-  { condition: "Normal", accuracy: 96.2, samples: 4820 },
-  { condition: "Bag", accuracy: 91.5, samples: 2340 },
-  { condition: "Coat", accuracy: 87.3, samples: 1890 },
-];
+type ConditionAccuracy = {
+  condition: string;
+  accuracy: number;
+};
 
-const trendData = [
-  { month: "Oct", accuracy: 89.2 },
-  { month: "Nov", accuracy: 91.5 },
-  { month: "Dec", accuracy: 92.8 },
-  { month: "Jan", accuracy: 93.1 },
-  { month: "Feb", accuracy: 94.0 },
-  { month: "Mar", accuracy: 94.7 },
-];
+type Distribution = {
+  condition: string;
+  percentage: number;
+};
 
 const tooltipStyle = {
   backgroundColor: "hsl(222 44% 9%)",
@@ -40,6 +31,63 @@ const tooltipStyle = {
 };
 
 export default function ReportsPage() {
+  const [loading, setLoading] = useState(true);
+  const [summary, setSummary] = useState<Summary>({
+    rank1Accuracy: 0,
+    rank5Accuracy: 0,
+    datasetSize: 0,
+    modelParameters: "N/A",
+  });
+  const [accuracyByCondition, setAccuracyByCondition] = useState<ConditionAccuracy[]>([]);
+  const [distribution, setDistribution] = useState<Distribution[]>([]);
+
+  useEffect(() => {
+    const loadReports = async () => {
+      try {
+        const [summaryRes, conditionRes, distRes] = await Promise.all([
+          reportsAPI.getSummary(),
+          reportsAPI.getAccuracyByCondition(),
+          reportsAPI.getDatasetDistribution(),
+        ]);
+
+        setSummary(summaryRes.data);
+        setAccuracyByCondition(conditionRes.data || []);
+        setDistribution(distRes.data || []);
+      } catch (error) {
+        toast.error("Failed to load reports data");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadReports();
+  }, []);
+
+  const cards = useMemo(
+    () => [
+      { icon: Target, label: "Overall Rank-1 Accuracy", value: `${Number(summary.rank1Accuracy || 0).toFixed(1)}%`, sub: "Across all conditions" },
+      { icon: BarChart3, label: "Dataset Size", value: Number(summary.datasetSize || 0).toLocaleString(), sub: "Total gait profiles" },
+      { icon: PieChart, label: "Model Parameters", value: summary.modelParameters || "N/A", sub: "Model configuration" },
+    ],
+    [summary]
+  );
+
+  const exportReport = async () => {
+    try {
+      const result = await reportsAPI.exportReports();
+      const blob = new Blob([JSON.stringify(result.data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `gait-report-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success("Report exported");
+    } catch (error) {
+      toast.error("Failed to export report");
+    }
+  };
+
   return (
     <div className="p-6 space-y-6">
       <div className="flex items-center justify-between">
@@ -47,71 +95,56 @@ export default function ReportsPage() {
           <h1 className="text-2xl font-bold text-foreground">Reports & Analytics</h1>
           <p className="text-muted-foreground text-sm">Detailed accuracy metrics and system performance</p>
         </div>
-        <Button variant="glow"><Download className="w-4 h-4 mr-2" /> Download Report</Button>
+        <Button variant="glow" onClick={exportReport}><Download className="w-4 h-4 mr-2" /> Download Report</Button>
       </div>
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {[
-          { icon: Target, label: "Overall Rank-1 Accuracy", value: "94.7%", sub: "Across all conditions" },
-          { icon: BarChart3, label: "Dataset Size", value: "9,050", sub: "Total GEI samples" },
-          { icon: PieChart, label: "Best View Angle", value: "90°", sub: "97% accuracy" },
-        ].map((card, i) => (
-          <motion.div key={card.label} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.1 }} className="card-glow p-5">
-            <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center mb-3">
-              <card.icon className="w-5 h-5 text-primary" />
+      {loading ? (
+        <p className="text-muted-foreground text-sm">Loading reports data...</p>
+      ) : (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {cards.map((card, i) => (
+              <motion.div key={card.label} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.1 }} className="card-glow p-5">
+                <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center mb-3">
+                  <card.icon className="w-5 h-5 text-primary" />
+                </div>
+                <p className="text-2xl font-bold text-foreground">{card.value}</p>
+                <p className="text-sm text-foreground font-medium">{card.label}</p>
+                <p className="text-xs text-muted-foreground">{card.sub}</p>
+              </motion.div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="card-glow p-6">
+              <h3 className="font-semibold text-foreground mb-4">Accuracy by Condition</h3>
+              <ResponsiveContainer width="100%" height={280}>
+                <BarChart data={accuracyByCondition}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(222 30% 18%)" />
+                  <XAxis dataKey="condition" stroke="hsl(215 20% 55%)" fontSize={11} />
+                  <YAxis stroke="hsl(215 20% 55%)" fontSize={11} domain={[0, 100]} />
+                  <Tooltip contentStyle={tooltipStyle} />
+                  <Bar dataKey="accuracy" fill="hsl(192 95% 55%)" radius={[3, 3, 0, 0]} name="Accuracy" />
+                </BarChart>
+              </ResponsiveContainer>
             </div>
-            <p className="text-2xl font-bold text-foreground">{card.value}</p>
-            <p className="text-sm text-foreground font-medium">{card.label}</p>
-            <p className="text-xs text-muted-foreground">{card.sub}</p>
-          </motion.div>
-        ))}
-      </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Rank-1 by Angle */}
-        <div className="card-glow p-6">
-          <h3 className="font-semibold text-foreground mb-4">Rank-1 Accuracy by View Angle</h3>
-          <ResponsiveContainer width="100%" height={280}>
-            <BarChart data={accuracyData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(222 30% 18%)" />
-              <XAxis dataKey="angle" stroke="hsl(215 20% 55%)" fontSize={11} />
-              <YAxis stroke="hsl(215 20% 55%)" fontSize={11} domain={[80, 100]} />
-              <Tooltip contentStyle={tooltipStyle} />
-              <Bar dataKey="rank1" fill="hsl(192 95% 55%)" radius={[3, 3, 0, 0]} name="Rank-1" />
-              <Bar dataKey="rank5" fill="hsl(192 95% 55% / 0.3)" radius={[3, 3, 0, 0]} name="Rank-5" />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-
-        {/* Accuracy Trend */}
-        <div className="card-glow p-6">
-          <h3 className="font-semibold text-foreground mb-4">Accuracy Trend Over Time</h3>
-          <ResponsiveContainer width="100%" height={280}>
-            <LineChart data={trendData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(222 30% 18%)" />
-              <XAxis dataKey="month" stroke="hsl(215 20% 55%)" fontSize={11} />
-              <YAxis stroke="hsl(215 20% 55%)" fontSize={11} domain={[85, 100]} />
-              <Tooltip contentStyle={tooltipStyle} />
-              <Line type="monotone" dataKey="accuracy" stroke="hsl(192 95% 55%)" strokeWidth={2} dot={{ fill: "hsl(192 95% 55%)", r: 4 }} />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-
-      {/* Condition Breakdown */}
-      <div className="card-glow p-6">
-        <h3 className="font-semibold text-foreground mb-4">Dataset Distribution by Condition</h3>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {conditionData.map((c) => (
-            <div key={c.condition} className="p-4 rounded-xl bg-secondary text-center">
-              <p className="text-xs text-muted-foreground mb-1">{c.condition}</p>
-              <p className="text-3xl font-bold text-foreground">{c.accuracy}%</p>
-              <p className="text-xs text-muted-foreground mt-1">{c.samples.toLocaleString()} samples</p>
+            <div className="card-glow p-6">
+              <h3 className="font-semibold text-foreground mb-4">Dataset Distribution</h3>
+              <ResponsiveContainer width="100%" height={280}>
+                <BarChart data={distribution}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(222 30% 18%)" />
+                  <XAxis dataKey="condition" stroke="hsl(215 20% 55%)" fontSize={11} />
+                  <YAxis stroke="hsl(215 20% 55%)" fontSize={11} domain={[0, 100]} />
+                  <Tooltip contentStyle={tooltipStyle} />
+                  <Bar dataKey="percentage" fill="hsl(160 80% 45%)" radius={[3, 3, 0, 0]} name="Percentage" />
+                </BarChart>
+              </ResponsiveContainer>
             </div>
-          ))}
-        </div>
-      </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }
+

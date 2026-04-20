@@ -25,14 +25,13 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const response = await authAPI.login({ email, password });
-      // Store tokens if needed
-      localStorage.setItem('accessToken', response.data.data.accessToken);
-      localStorage.setItem('refreshToken', response.data.data.refreshToken);
+      localStorage.setItem('accessToken', response.data.accessToken);
+      localStorage.setItem('refreshToken', response.data.refreshToken);
       toast.success("Login successful!");
       navigate("/dashboard");
     } catch (error) {
       const message = error instanceof AxiosError 
-        ? error.response?.data?.message 
+        ? error.response?.data?.message || error.response?.data?.error || error.message
         : "Login failed";
       toast.error(message);
     } finally {
