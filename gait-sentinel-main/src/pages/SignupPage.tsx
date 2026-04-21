@@ -30,7 +30,7 @@ export default function SignupPage() {
     e.preventDefault();
     console.log("🚀 Signup form submitted");
     console.log("📝 Form data:", form);
-    
+
     if (!form.name || !form.email || !form.password || !form.confirm || !form.gender) {
       console.log("❌ Validation failed: missing required fields");
       toast.error("Please fill in all required fields");
@@ -44,29 +44,23 @@ export default function SignupPage() {
 
     console.log("✅ Validation passed, making API call...");
     setLoading(true);
-    console.log("Sending signup data:", {
-      fullName: form.name,
-      email: form.email,
-      password: form.password,
-      confirmPassword: form.confirm,
-      gender: form.gender,
-      phone: form.phone,
-    });
     try {
-      await authAPI.signup({
+      const payload: Record<string, string> = {
         fullName: form.name,
         email: form.email,
         password: form.password,
         confirmPassword: form.confirm,
         gender: form.gender,
-        phone: form.phone,
-      });
+      };
+      if (form.phone.trim()) payload.phone = form.phone.trim();
+      console.log("Sending signup data:", payload);
+      await authAPI.signup(payload);
       localStorage.setItem('pendingEmail', form.email);
       toast.success("Account created! Please verify OTP.");
       navigate("/otp");
     } catch (error) {
       console.error("Signup error:", error);
-      const message = error instanceof AxiosError 
+      const message = error instanceof AxiosError
         ? error.response?.data?.message || error.response?.data?.error || error.message
         : "Signup failed";
       toast.error(`Signup failed: ${message}`);
@@ -132,8 +126,8 @@ export default function SignupPage() {
             </Select>
           </div>
           <div className="space-y-2">
-            <Label>Phone</Label>
-            <Input type="tel" placeholder="+1234567890" className="bg-secondary border-border" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+            <Label>Phone <span className="text-muted-foreground text-xs">(optional)</span></Label>
+            <Input type="tel" placeholder="01XXXXXXXXX" className="bg-secondary border-border" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
           </div>
           <Button type="button" variant="outline" className="w-full" onClick={testAPIConnection}>Test API Connection</Button>
           <Button type="submit" variant="glow" className="w-full" size="lg" disabled={loading}>

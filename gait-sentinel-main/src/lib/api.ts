@@ -20,14 +20,7 @@ api.interceptors.request.use((config) => {
 
 // Auth API functions
 export const authAPI = {
-  signup: async (data: {
-    fullName: string;
-    email: string;
-    password: string;
-    confirmPassword: string;
-    gender: string;
-    phone: string;
-  }) => {
+  signup: async (data: Record<string, string>) => {
     const response = await api.post('/auth/signup', data);
     return response.data;
   },
